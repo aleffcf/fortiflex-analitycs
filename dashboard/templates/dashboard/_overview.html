@@ -1,0 +1,99 @@
+<section id="overview" class="overview" aria-live="polite">
+  <div id="report-loading" class="htmx-indicator loading-skeleton" role="status" aria-live="polite" aria-label="Carregando relatório">
+    <div class="skeleton-label">Atualizando dados FortiFlex…</div>
+    <div class="skeleton-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+    <div class="skeleton-panel"></div><div class="skeleton-panel"></div>
+  </div>
+  <section class="card">
+    <h2 class="panel-title">Comparativo dos últimos três meses por produto</h2>
+    <div style="overflow-x:auto">
+      <table class="report-table">
+        <thead><tr><th>Produto</th>{% for comparison_month in comparison_months %}<th>{{ comparison_month|date:"M/Y" }}</th>{% endfor %}<th class="projection-cell">Projeção {{ projection_month|date:"M/Y" }}<small>estimativa</small></th></tr></thead>
+        <tbody>
+          {% for row in comparison_rows %}
+            <tr><td>{{ row.product_name }}</td>{% for points in row.values %}<td>{% if points is None %}—{% else %}{{ points|floatformat:2 }}{% endif %}</td>{% endfor %}<td class="projection-cell">{% if row.projection is None %}—{% else %}{{ row.projection|floatformat:2 }}{% endif %}</td></tr>
+          {% empty %}<tr><td colspan="5">Sem dados de consumo nos três meses recentes.</td></tr>{% endfor %}
+          <tr class="total-row"><th>Total do mês</th>{% for points in comparison_totals %}<th>{% if points is None %}—{% else %}{{ points|floatformat:2 }}{% endif %}</th>{% endfor %}<th class="projection-cell">{% if projection_total is None %}—{% else %}{{ projection_total|floatformat:2 }}{% endif %}</th></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="toolbar period-filter">
+    <form method="get" action="/" hx-get="/overview/" hx-trigger="change" hx-target="#overview" hx-swap="outerHTML" hx-indicator="#report-loading">
+      <label for="month">Detalhamento do período</label>
+      <select id="month" name="month">
+        {% for value, month_date in month_options %}<option value="{{ value }}" {% if value == selected_month %}selected{% endif %}>{{ month_date|date:"F Y" }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+
+  {% if message %}<div class="message {% if error %}error{% endif %}">{{ message }}</div>{% endif %}
+  <div>
+    <div class="eyebrow">Detalhamento do período</div>
+    <h1 style="margin:4px 0 0;font-size:24px">{{ period_start|date:"d/m/Y" }} a {{ period_end|date:"d/m/Y" }}</h1>
+  </div>
+
+  {% if has_snapshot %}
+    <div class="metrics">
+      <article class="metric-card"><div class="metric-label">Pontos consumidos</div><div class="metric-value">{{ total_points|floatformat:2 }}</div><div class="meta">no período selecionado</div></article>
+      <article class="metric-card"><div class="metric-label">Appliances</div><div class="metric-value">{{ asset_count }}</div><div class="meta">com consumo registrado</div></article>
+      <article class="metric-card"><div class="metric-label">Clientes identificados</div><div class="metric-value">{{ client_count }}</div><div class="meta">agrupados pela descrição</div></article>
+      <article class="metric-card"><div class="metric-label">Configurações</div><div class="metric-value">{{ configuration_totals|length }}</div><div class="meta">tipos de equipamento</div></article>
+    </div>
+    <div class="meta">Última coleta: {{ snapshot.synced_at|date:"d/m/Y H:i" }}</div>
+    <div class="panel-grid">
+      <section class="card">
+        <h2 class="panel-title">Consumo por produto</h2>
+        <div class="product-list">
+          {% for item in product_totals %}
+            <details class="group-accordion">
+              <summary class="product-row"><span class="group-name">{{ item.product_name }}</span><strong class="group-total">{{ item.total|floatformat:2 }} pontos</strong><small class="group-count">{{ item.entitlements|length }} entitlements</small></summary>
+              <div class="accordion-content"><table class="report-table"><thead><tr><th>Serial</th><th>Configuração</th><th>Cliente</th><th>Pontos</th></tr></thead><tbody>
+                {% for asset in item.entitlements %}<tr><td>{{ asset.serial_number }}</td><td>{{ asset.configuration_name }}</td><td>{{ asset.client_name }}</td><td>{{ asset.points|floatformat:2 }}</td></tr>{% endfor %}
+              </tbody></table></div>
+            </details>
+          {% empty %}<p class="empty">Sem consumo registrado.</p>{% endfor %}
+        </div>
+      </section>
+      <section class="card">
+        <h2 class="panel-title">Consumo por cliente</h2>
+        {% if client_totals|length > 5 %}<div class="list-controls"><button type="button" class="expand-groups" aria-expanded="false" aria-controls="client-groups">Ver mais</button></div>{% endif %}
+        <div class="product-list" id="client-groups">
+          {% for item in client_totals %}
+            <details class="group-accordion{% if forloop.counter > 5 %} extra-group is-hidden{% endif %}">
+              <summary class="product-row"><span class="group-name">{{ item.client_name }}</span><strong class="group-total">{{ item.total|floatformat:2 }} pontos</strong><small class="group-count">{{ item.entitlements|length }} entitlements</small></summary>
+              <div class="accordion-content"><table class="report-table"><thead><tr><th>Serial</th><th>Produto</th><th>Configuração</th><th>Pontos</th></tr></thead><tbody>
+                {% for asset in item.entitlements %}<tr><td>{{ asset.serial_number }}</td><td>{{ asset.product_name }}</td><td>{{ asset.configuration_name }}</td><td>{{ asset.points|floatformat:2 }}</td></tr>{% endfor %}
+              </tbody></table></div>
+            </details>
+          {% empty %}<p class="empty">Sem consumo registrado.</p>{% endfor %}
+        </div>
+      </section>
+    </div>
+    <section class="card">
+      <h2 class="panel-title">Consumo por configuração</h2>
+      {% if configuration_totals|length > 5 %}<div class="list-controls"><button type="button" class="expand-groups" aria-expanded="false" aria-controls="configuration-groups">Ver mais</button></div>{% endif %}
+      <div class="product-list" id="configuration-groups">
+        {% for item in configuration_totals %}
+          <details class="group-accordion{% if forloop.counter > 5 %} extra-group is-hidden{% endif %}">
+            <summary class="product-row"><span class="group-name">{{ item.configuration_name }}</span><strong class="group-total">{{ item.total|floatformat:2 }} pontos</strong><small class="group-count">{{ item.assets }} appliances</small></summary>
+            <div class="accordion-content"><table class="report-table"><thead><tr><th>Serial</th><th>Produto</th><th>Cliente</th><th>Pontos</th></tr></thead><tbody>
+              {% for asset in item.entitlements %}<tr><td>{{ asset.serial_number }}</td><td>{{ asset.product_name }}</td><td>{{ asset.client_name }}</td><td>{{ asset.points|floatformat:2 }}</td></tr>{% endfor %}
+            </tbody></table></div>
+          </details>
+        {% empty %}<p class="empty">Sem consumo registrado.</p>{% endfor %}
+      </div>
+    </section>
+  {% else %}
+    <p class="empty">Ainda não há coleta para este mês ou período. Use “Atualizar agora” para buscar os dados na FortiFlex.</p>
+  {% endif %}
+
+  <div class="sync-row">
+    <span class="meta">O token FortiFlex é renovado automaticamente antes de expirar.</span>
+    <form method="post" action="/sync/" hx-post="/sync/" hx-target="#overview" hx-swap="outerHTML" hx-indicator="#report-loading">
+      {% csrf_token %}<input type="hidden" name="month" value="{{ selected_month }}">
+      <button class="primary" type="submit" hx-disabled-elt="this">Atualizar agora</button>
+    </form>
+  </div>
+</section>

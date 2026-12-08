@@ -1,0 +1,104 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FortiFlex | Consumo</title>
+  <script src="https://unpkg.com/htmx.org@2.0.8"></script>
+  <style>
+    :root { color-scheme: light; --ink:#182230; --muted:#667085; --line:#e4e7ec; --surface:#fff; --canvas:#f3f6fa; --accent:#e65325; --navy:#172b4d; --soft-accent:#fff1ec; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:#172b4d; color:white; padding:22px max(24px,calc((100vw - 1100px)/2)); }
+    header strong { font-size:18px; letter-spacing:.02em; }
+    main { max-width:1240px; margin:34px auto; padding:0 24px; }
+    .toolbar { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:20px; }
+    .period-filter { align-items:center; background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:0; }
+    .period-filter .meta { margin:0; }
+    .page-nav { display:flex; gap:8px; }
+    .nav-link { color:var(--navy); text-decoration:none; font-weight:650; border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 13px; }
+    .nav-link.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+    label { display:block; color:var(--muted); font-size:13px; margin-bottom:6px; }
+    select,button { border:1px solid var(--line); border-radius:8px; padding:10px 13px; background:white; color:var(--ink); font:inherit; }
+    button { cursor:pointer; font-weight:600; }
+    button.primary { border-color:var(--accent); background:var(--accent); color:white; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; box-shadow:0 5px 20px #10182808; }
+    .overview { display:flex; flex-direction:column; gap:20px; }
+    .overview { position:relative; }
+    .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .metric-card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:19px 20px; box-shadow:0 5px 20px #10182808; position:relative; overflow:hidden; }
+    .metric-card:before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--accent); }
+    .metric-label { color:var(--muted); font-size:13px; font-weight:600; }
+    .metric-value { color:var(--navy); font-size:clamp(25px,3vw,36px); font-weight:750; letter-spacing:-.04em; margin-top:8px; line-height:1.1; }
+    .panel-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+    .panel-title { margin:0 0 14px; font-size:18px; }
+    .eyebrow { color:var(--muted); text-transform:uppercase; letter-spacing:.08em; font-size:12px; font-weight:700; }
+    .total { font-size:clamp(36px,6vw,56px); letter-spacing:-.04em; margin:8px 0 0; font-weight:700; }
+    .unit { color:var(--muted); font-size:16px; margin-left:8px; }
+    .meta { color:var(--muted); font-size:13px; margin-top:12px; }
+    .empty { padding:28px 0 8px; color:var(--muted); }
+    .message { border-radius:8px; padding:10px 13px; margin-bottom:16px; background:#ecfdf3; color:#067647; }
+    .message.error { background:#fef3f2; color:#b42318; }
+    .sync-row { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-top:22px; }
+    .product-list { border-top:1px solid var(--line); }
+    .product-row { display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid var(--line); }
+    .group-accordion { border-bottom:1px solid var(--line); }
+    .group-accordion summary { list-style:none; cursor:pointer; }
+    .group-accordion summary.product-row { display:grid; grid-template-columns:minmax(0,1fr) max-content max-content 18px; align-items:center; gap:10px; padding:11px 0; border:0; }
+    .group-accordion summary::-webkit-details-marker { display:none; }
+    .group-accordion summary:after { content:"＋"; color:var(--accent); justify-self:end; }
+    .group-accordion[open] summary:after { content:"−"; }
+    .group-name { min-width:0; overflow-wrap:anywhere; }
+    .group-total { white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+    .group-count { color:var(--muted); font-size:11px; white-space:nowrap; text-align:right; }
+    .list-controls { display:flex; justify-content:flex-end; margin:-5px 0 8px; }
+    .expand-groups { border:0; background:transparent; color:var(--navy); padding:4px 0; font-size:13px; font-weight:650; }
+    .expand-groups:hover { text-decoration:underline; }
+    .extra-group.is-hidden { display:none; }
+    .accordion-content { padding:0 10px 8px; overflow-x:auto; }
+    .accordion-content .report-table { margin:0; }
+    .report-table { width:100%; border-collapse:collapse; margin:8px 0 24px; font-size:14px; }
+    .report-table th,.report-table td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+    .report-table th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .report-table .total-row { background:#f8fafc; }
+    .report-table .total-row th { color:var(--navy); font-size:14px; }
+    .report-table .projection-cell { background:#fff2d6; border-left:2px solid #e8a528; color:#754c00; font-weight:700; }
+    .report-table th.projection-cell small { display:block; color:#986500; font-size:10px; margin-top:3px; }
+    .htmx-indicator { display:none; }
+    .loading-skeleton.htmx-request { display:flex; position:absolute; z-index:5; inset:0; flex-direction:column; gap:18px; padding:18px; border-radius:14px; background:#f3f6faed; }
+    .skeleton-label { width:210px; height:14px; border-radius:8px; }
+    .skeleton-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .skeleton-card { height:92px; border:1px solid var(--line); border-radius:12px; }
+    .skeleton-panel { height:170px; border:1px solid var(--line); border-radius:12px; }
+    .skeleton-label,.skeleton-card,.skeleton-panel { background:linear-gradient(100deg,#e8edf3 20%,#f8fafc 40%,#e8edf3 60%); background-size:200% 100%; animation:shimmer 1.4s ease-in-out infinite; }
+    @keyframes shimmer { to { background-position-x:-200%; } }
+    .daily-details { min-width:180px; }
+    @media(max-width:850px) { .metrics,.skeleton-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:600px) { .toolbar,.sync-row { align-items:stretch; flex-direction:column; } .metrics,.panel-grid,.skeleton-grid { grid-template-columns:1fr; } }
+    @media(max-width:480px) { .group-accordion summary.product-row { grid-template-columns:minmax(0,1fr) max-content 18px; gap:5px 8px; } .group-count { grid-column:1; grid-row:2; text-align:left; } .group-total { grid-column:2; grid-row:1 / span 2; } .group-accordion summary:after { grid-column:3; grid-row:1 / span 2; } }
+  </style>
+</head>
+<body>
+  <header style="display:flex;align-items:center;justify-content:space-between;gap:16px"><div><strong>FortiFlex</strong><span style="opacity:.75"> / Consumo de pontos</span></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sair</button></form></header>
+  <main>
+    <div class="toolbar">
+      <span class="meta">Relatório de consumo FortiFlex</span>
+      <nav class="page-nav"><a href="/?month={{ selected_month }}" class="nav-link active">Visão geral</a><a href="/entitlements/?month={{ selected_month }}" class="nav-link">Entitlements</a></nav>
+    </div>
+    {% include "dashboard/_overview.html" %}
+  </main>
+  <script>
+    document.addEventListener("click", event => {
+      const button = event.target.closest(".expand-groups");
+      if (!button) return;
+      const expanded = button.getAttribute("aria-expanded") !== "true";
+      const list = document.getElementById(button.getAttribute("aria-controls"));
+      list.querySelectorAll(".extra-group").forEach(group => group.classList.toggle("is-hidden", !expanded));
+      button.setAttribute("aria-expanded", String(expanded));
+      button.textContent = expanded ? "Ver menos" : "Ver mais";
+    });
+  </script>
+</body>
+</html>

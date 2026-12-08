@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FortiFlex | Entitlements</title>
+  <style>
+    :root { color-scheme:light; --ink:#182230; --muted:#667085; --line:#e4e7ec; --surface:#fff; --canvas:#f3f6fa; --navy:#172b4d; --accent:#e65325; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    header { background:var(--navy); color:#fff; padding:22px max(24px,calc((100vw - 1100px)/2)); }
+    header strong { font-size:18px; }
+    main { max-width:1240px; margin:34px auto; padding:0 24px; }
+    .toolbar { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:22px; }
+    label { display:block; color:var(--muted); font-size:13px; margin-bottom:6px; }
+    select,button { border:1px solid var(--line); border-radius:8px; padding:10px 13px; background:white; color:var(--ink); font:inherit; }
+    button { cursor:pointer; font-weight:600; }
+    .page-nav { display:flex; gap:8px; }
+    .nav-link { color:var(--navy); text-decoration:none; font-weight:650; border:1px solid var(--line); background:#fff; border-radius:8px; padding:9px 13px; }
+    .nav-link.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; box-shadow:0 5px 20px #10182808; }
+    h1 { margin:0 0 5px; font-size:25px; }
+    .meta { color:var(--muted); font-size:13px; }
+    .report-table { width:100%; border-collapse:collapse; margin-top:16px; font-size:14px; }
+    .report-table th,.report-table td { text-align:left; padding:11px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+    .report-table th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+    .number { white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .filters { display:grid; grid-template-columns:repeat(5,minmax(130px,1fr)); gap:12px; margin:20px 0 10px; align-items:end; }
+    .filter-field label { font-weight:600; }
+    .filter-field input { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; background:#fff; color:var(--ink); font:inherit; }
+    .filter-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+    .filter-count { color:var(--muted); font-size:13px; }
+    .no-filter-results { display:none; color:var(--muted); padding:20px 8px; }
+    .empty { padding:24px 0; color:var(--muted); }
+    .daily-details { margin-top:5px; font-size:12px; color:var(--muted); }
+    .history-button { margin-top:8px; padding:5px 9px; font-size:12px; color:var(--navy); cursor:pointer; }
+    .history-modal { width:min(620px,calc(100vw - 32px)); max-height:80vh; border:0; border-radius:14px; padding:0; box-shadow:0 20px 70px #10182840; color:var(--ink); }
+    .history-modal::backdrop { background:#10182880; }
+    .modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:20px 22px; border-bottom:1px solid var(--line); }
+    .modal-header h2 { margin:0; font-size:18px; }
+    .modal-body { padding:8px 22px 22px; overflow:auto; }
+    .history-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .history-table th,.history-table td { text-align:left; padding:8px 7px; border-bottom:1px solid var(--line); }
+    .history-table th:last-child,.history-table td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+    @media(max-width:900px) { .filters { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media(max-width:700px) { .toolbar { align-items:stretch; flex-direction:column; } .filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:440px) { .filters { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header style="display:flex;align-items:center;justify-content:space-between;gap:16px"><div><strong>FortiFlex</strong><span style="opacity:.75"> / Entitlements</span></div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sair</button></form></header>
+  <main>
+    <div class="toolbar">
+      <form method="get" action="/entitlements/">
+        <label for="month">Período</label>
+        <select id="month" name="month" onchange="this.form.submit()">
+          {% for value, month_date in month_options %}<option value="{{ value }}" {% if value == selected_month %}selected{% endif %}>{{ month_date|date:"F Y" }}</option>{% endfor %}
+        </select>
+      </form>
+      <nav class="page-nav"><a class="nav-link" href="/?month={{ selected_month }}">Visão geral</a><a class="nav-link active" href="/entitlements/?month={{ selected_month }}">Entitlements</a></nav>
+    </div>
+    <section class="card">
+      <h1>Consumo por appliance</h1>
+      <div class="meta">{{ period_start|date:"d/m/Y" }} a {{ period_end|date:"d/m/Y" }}{% if snapshot %} · última coleta {{ snapshot.synced_at|date:"d/m/Y H:i" }}{% endif %}</div>
+      {% if has_snapshot %}
+        <div class="filters" aria-label="Filtros de entitlements">
+          <div class="filter-field"><label for="filter-serial">Serial</label><input id="filter-serial" data-filter="serial" list="serial-options" placeholder="Todos os seriais"><datalist id="serial-options">{% for option in filter_options.serial %}<option value="{{ option }}">{% endfor %}</datalist></div>
+          <div class="filter-field"><label for="filter-product">Produto</label><input id="filter-product" data-filter="product" list="product-options" placeholder="Todos os produtos"><datalist id="product-options">{% for option in filter_options.product %}<option value="{{ option }}">{% endfor %}</datalist></div>
+          <div class="filter-field"><label for="filter-configuration">Configuração</label><input id="filter-configuration" data-filter="configuration" list="configuration-options" placeholder="Todas as configurações"><datalist id="configuration-options">{% for option in filter_options.configuration %}<option value="{{ option }}">{% endfor %}</datalist></div>
+          <div class="filter-field"><label for="filter-client">Cliente</label><input id="filter-client" data-filter="client" list="client-options" placeholder="Todos os clientes"><datalist id="client-options">{% for option in filter_options.client %}<option value="{{ option }}">{% endfor %}</datalist></div>
+          <div class="filter-field"><label for="filter-status">Status</label><input id="filter-status" data-filter="status" list="status-options" placeholder="Todos os status"><datalist id="status-options">{% for option in filter_options.status %}<option value="{{ option }}">{% endfor %}</datalist></div>
+        </div>
+        <div class="filter-actions"><button type="button" id="clear-filters">Limpar filtros</button><span class="filter-count" id="filter-count" aria-live="polite"></span></div>
+        <div style="overflow-x:auto">
+          <table class="report-table">
+            <thead><tr><th>Serial / descrição</th><th>Produto</th><th>Configuração</th><th>Cliente</th><th>Status / validade</th><th>Consumo diário</th><th>Este mês</th><th>Expectativa do mês</th></tr></thead>
+            <tbody>
+              {% for asset in assets %}
+                <tr class="entitlement-row" data-serial="{{ asset.serial_number }}" data-product="{{ asset.product_name }}" data-configuration="{{ asset.configuration_name }}" data-client="{{ asset.client_name }}" data-status="{{ asset.status }}">
+                  <td><strong>{{ asset.serial_number }}</strong><br><span class="meta">{{ asset.description|default:"—" }}</span><br>
+                    <button type="button" class="history-button" onclick="document.getElementById('history-{{ asset.pk }}').showModal()">Ver histórico diário</button>
+                    <dialog class="history-modal" id="history-{{ asset.pk }}">
+                      <div class="modal-header"><div><h2>Consumo diário</h2><span class="meta">{{ asset.serial_number }} · {{ asset.client_name }}</span></div><form method="dialog"><button aria-label="Fechar histórico">Fechar</button></form></div>
+                      <div class="modal-body">
+                        {% if asset.daily_history %}<table class="history-table"><thead><tr><th>Data</th><th>Pontos consumidos</th></tr></thead><tbody>{% for daily in asset.daily_history %}<tr><td>{{ daily.day|date:"d/m/Y" }}</td><td>{{ daily.points|floatformat:2 }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="empty">Sem histórico diário para este entitlement.</p>{% endif %}
+                      </div>
+                    </dialog>
+                  </td>
+                  <td>{{ asset.product_name }}</td>
+                  <td>{{ asset.configuration_name }}</td>
+                  <td>{{ asset.client_name }}</td>
+                  <td>{{ asset.status|default:"—" }}<br><span class="meta">{{ asset.start_date }}{% if asset.end_date %} – {{ asset.end_date }}{% endif %}</span></td>
+                  <td class="number">{{ asset.daily_consumption|floatformat:2 }}<div class="daily-details">{% if asset.daily_consumption_date %}{{ asset.daily_consumption_date|date:"d/m/Y" }}{% else %}sem leitura{% endif %}</div></td>
+                  <td class="number">{{ asset.points|floatformat:2 }}</td>
+                  <td class="number">{{ asset.month_expectation|floatformat:2 }}{% if current_month %}<div class="daily-details">projeção até o fim do mês</div>{% endif %}</td>
+                </tr>
+              {% empty %}<tr><td colspan="8" class="empty">Nenhum appliance com consumo neste período.</td></tr>{% endfor %}
+              <tr class="no-filter-results" id="no-filter-results"><td colspan="8">Nenhum entitlement corresponde aos filtros.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty">Ainda não há coleta para este período. Atualize os dados na visão geral.</p>
+      {% endif %}
+    </section>
+  </main>
+  <script>
+    const filterInputs = [...document.querySelectorAll("[data-filter]")];
+    const entitlementRows = [...document.querySelectorAll(".entitlement-row")];
+    const resultCount = document.getElementById("filter-count");
+    const noResults = document.getElementById("no-filter-results");
+    const normalizeText = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase();
+    function applyFilters() {
+      const filters = Object.fromEntries(filterInputs.map(input => [input.dataset.filter, normalizeText(input.value)]));
+      let visible = 0;
+      entitlementRows.forEach(row => {
+        const matches = Object.entries(filters).every(([key, value]) => !value || normalizeText(row.dataset[key] || "").includes(value));
+        row.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      if (resultCount) resultCount.textContent = `${visible} de ${entitlementRows.length} entitlements`;
+      if (noResults) noResults.style.display = entitlementRows.length && visible === 0 ? "table-row" : "none";
+    }
+    filterInputs.forEach(input => input.addEventListener("input", applyFilters));
+    document.getElementById("clear-filters")?.addEventListener("click", () => { filterInputs.forEach(input => input.value = ""); applyFilters(); });
+    applyFilters();
+  </script>
+</body>
+</html>

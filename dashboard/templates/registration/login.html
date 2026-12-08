@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar | FortiFlex</title>
+  <style>
+    :root { color-scheme:light; --ink:#182230; --muted:#667085; --line:#e4e7ec; --accent:#e65325; --navy:#172b4d; }
+    * { box-sizing:border-box; }
+    body { min-height:100vh; margin:0; display:grid; place-items:center; padding:24px; background:#f3f6fa; color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(100%,420px); padding:32px; background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 36px #10182812; }
+    h1 { margin:0; color:var(--navy); font-size:24px; }
+    p { margin:6px 0 24px; color:var(--muted); }
+    label { display:block; margin:16px 0 6px; color:var(--muted); font-size:13px; }
+    input { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+    button { width:100%; margin-top:22px; padding:11px 14px; border:0; border-radius:8px; background:var(--accent); color:white; font:inherit; font-weight:650; cursor:pointer; }
+    .error { padding:10px 12px; border-radius:8px; background:#fef3f2; color:#b42318; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>FortiFlex</h1>
+    <p>Entre para acessar o painel de consumo.</p>
+    {% if form.errors %}<div class="error" role="alert">Usuário ou senha inválidos. Tente novamente.</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="id_username">Usuário</label>
+      <input id="id_username" name="username" type="text" autocomplete="username" required autofocus>
+      <label for="id_password">Senha</label>
+      <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>
